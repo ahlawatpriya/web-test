@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Hacker News Job Board</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 30px;
+      background: #f8f8f8;
+    }
+
+    h1 {
+      text-align: center;
+      color: #333;
+    }
+
+    .job {
+      background: white;
+      padding: 15px;
+      margin-bottom: 20px;
+      border-radius: 8px;
+      box-shadow: 0 0 5px rgba(0,0,0,0.1);
+    }
+
+    .job-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: #2c3e50;
+      text-decoration: none;
+    }
+
+    .job-title:hover {
+      text-decoration: underline;
+    }
+
+    #loadMore {
+      display: block;
+      margin: 30px auto;
+      padding: 10px 20px;
+      font-size: 16px;
+      background-color: #3498db;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    #loadMore:hover {
+      background-color: #2980b9;
+    }
+  </style>
+</head>
+<body>
+  <h1>Hacker News Job Board</h1>
+  <div id="jobList"></div>
+  <button id="loadMore">Load More</button>
+
+  <script>
+    const jobListElement = document.getElementById('jobList');
+    const loadMoreBtn = document.getElementById('loadMore');
+
+    let jobIds = [];
+    let currentIndex = 0;
+    const jobsPerPage = 6;
+
+    async function fetchJobIds() {
+      try {
+        const res = await fetch('https://hacker-news.firebaseio.com/v0/jobstories.json');
+        jobIds = await res.json();
+        loadNextJobs();
+      } catch (err) {
+        console.error('Failed to fetch job IDs', err);
+      }
+    }
+
+    async function loadNextJobs() {
+      const nextJobs = jobIds.slice(currentIndex, currentIndex + jobsPerPage);
+
+      const jobDetails = await Promise.all(
+        nextJobs.map(id =>
+          fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`)
+            .then(res => res.json())
+            .catch(err => console.error('Job fetch failed', err))
+        )
+      );
+
+      jobDetails.forEach(job => {
+        if (job) renderJob(job);
+      });
+
+      currentIndex += jobsPerPage;
+
+      if (currentIndex >= jobIds.length) {
+        loadMoreBtn.style.display = 'none';
+      }
+    }
+
+    function renderJob(job) {
+      const jobElement = document.createElement('div');
+      jobElement.classList.add('job');
+
+      const title = job.title || 'No Title';
+      const by = job.by || 'Unknown';
+      const time = new Date(job.time * 1000).toLocaleString();
+
+      const titleHTML = job.url
+        ? `<a href="${job.url}" target="_blank" class="job-title">${title}</a>`
+        : `<span class="job-title">${title}</span>`;
+
+      jobElement.innerHTML = `
+        ${titleHTML}
+        <div>Posted by: ${by}</div>
+        <div>Date: ${time}</div>
+      `;
+
+      jobListElement.appendChild(jobElement);
+    }
+
+    loadMoreBtn.addEventListener('click', loadNextJobs);
+
+    fetchJobIds();
+  </script>
+</body>
+</html>
